@@ -2,7 +2,7 @@
 // 转发时带上对应站点 Referer，避免原图站校验 Referer 导致裂图。
 export async function onRequest(context) {
   const url = new URL(context.request.url).searchParams.get("u");
-  if (!url || !/^https:\/\/(img\d*\.doubanio\.com|i\d*\.hdslb\.com|image\.tmdb\.org)\//.test(url)) {
+  if (!url || !/^https?:\/\/(img\d*\.doubanio\.com|i\d*\.hdslb\.com|image\.tmdb\.org)\//.test(url)) {
     return new Response("Forbidden", { status: 403 });
   }
 

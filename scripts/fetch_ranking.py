@@ -213,7 +213,7 @@ PROXY_IMG_BASE = "https://vidda-tv-ranking.pages.dev/img?u="
 
 def wrap_poster(poster: str) -> str:
     # 豆瓣 / B站海报走 Pages 防盗链代理；已是代理地址则保持幂等；TMDB 等其余图床直连。
-    if not poster or not poster.startswith("https://"):
+    if not poster or not poster.startswith("http"):
         return poster
     if poster.startswith(PROXY_IMG_BASE):
         return poster
