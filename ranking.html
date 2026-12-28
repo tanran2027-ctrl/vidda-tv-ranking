@@ -43,6 +43,7 @@
   }
   .empty { grid-column:1/-1; text-align:center; color:#7E9988; font-size:18px; padding:60px 0; }
 </style>
+<script src="/data/ranking.js?v=20261228"></script>
 </head>
 <body>
   <header>
@@ -64,7 +65,7 @@
   }
 
   function applyFilter() {
-    shown = filter === '全部' ? ALL.slice() : ALL.filter(function(i){ return i.category === filter; });
+    shown = filter === '全部' ? ALL.slice() : ALL.filter(function(i){ return i.c === filter; });
     row = 0; col = 0;
     render();
   }
@@ -77,14 +78,16 @@
       var card = el('div','card');
       card.dataset.idx = idx;
       var poster = el('img','poster');
-      poster.src = item.poster || '';
-      poster.alt = item.title || '';
+      poster.src = item.p || '';
+      poster.alt = item.t || '';
       poster.onerror = function(){ this.style.background='#1E3A2E'; this.removeAttribute('src'); };
       card.appendChild(poster);
-      if (item.badgeText) card.appendChild(el('div','badge', item.badgeText));
+      if (item.b) card.appendChild(el('div','badge', item.b));
       var info = el('div','info');
-      info.appendChild(el('div','title', item.title || ''));
-      info.appendChild(el('div','meta', item.meta || item.category || ''));
+      info.appendChild(el('div','title', item.t || ''));
+      var meta = item.m || item.c || '';
+      if (item.r != null && item.r !== '') meta = meta + ' · 评分 ' + item.r;
+      info.appendChild(el('div','meta', meta));
       card.appendChild(info);
       wall.appendChild(card);
     });
@@ -119,7 +122,7 @@
     if (card) {
       var idx = Number(card.dataset.idx);
       var item = shown[idx];
-      if (item) invokeSearch(item.title);
+      if (item) invokeSearch(item.t);
     }
   }
 
@@ -147,31 +150,25 @@
     });
   }
 
-  var DATA_URL = '/data/ranking.json';
-  document.getElementById('upd').textContent = '正在请求片单 ' + DATA_URL + ' …';
-
-  function timeout(ms) {
-    return new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('请求超时 ' + ms + 'ms')); }, ms); });
+  function boot() {
+    var data = window.__RANKING__;
+    if (!data || !data.items) {
+      document.getElementById('upd').textContent = '片单数据未就绪，请检查网络后重试';
+      renderCats();
+      return;
+    }
+    ALL = data.items;
+    var up = data.u ? new Date(data.u).toLocaleString('zh-CN') : '';
+    document.getElementById('upd').textContent = '共 ' + ALL.length + ' 部 · 更新于 ' + up;
+    renderCats();
+    applyFilter();
   }
 
-  Promise.race([
-    fetch(DATA_URL).then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }),
-    timeout(10000)
-  ])
-    .then(function(text){ return JSON.parse(text); })
-    .then(function(d) {
-      ALL = d.items || [];
-      var up = d.updatedAt ? new Date(d.updatedAt).toLocaleString('zh-CN') : '';
-      document.getElementById('upd').textContent = '共 ' + ALL.length + ' 部 · 更新于 ' + up;
-      renderCats();
-      applyFilter();
-    })
-    .catch(function(e) {
-      var msg = (e && e.message) ? e.message : String(e);
-      document.getElementById('upd').textContent = '片单加载失败：' + msg;
-      renderCats();
-      if (window.fongmiBridge) {}
-    });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
 </script>
 </body>
 </html>
