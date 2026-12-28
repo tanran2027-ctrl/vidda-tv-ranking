@@ -128,6 +128,12 @@
     <!-- RIGHT MAIN TV STAGE -->
     <div class="flex min-w-0 flex-1 flex-col gap-4 overflow-hidden">
 
+      <!-- STALE RANKING WARNING BANNER (hidden by default; shown when data > 72h old) -->
+      <div id="staleBanner" class="hidden shrink-0 items-center gap-3 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 px-4 py-3 text-white shadow-lg">
+        <span id="staleBannerText" class="flex-1 text-sm sm:text-base font-semibold leading-relaxed"></span>
+        <button id="staleBannerDismiss" type="button" class="tv-focusable shrink-0 rounded-xl bg-white/20 px-4 py-1.5 text-sm font-bold">知道了</button>
+      </div>
+
       <!-- TOP HERO FOCUS SPOTLIGHT (38% height, updates live as remote moves) -->
       <section id="heroSpotlight" class="relative flex h-[37%] min-h-[215px] max-h-[300px] shrink-0 overflow-hidden rounded-3xl border border-tvBorder/80 bg-tvCard shadow-2xl">
         <!-- Blurred / Ambient Right Backdrop -->
@@ -370,7 +376,9 @@
       visibleLimit: 25,
       syncIntervalSec: 21600,
       feedUrl: 'https://vidda-tv-ranking.pages.dev/data/ranking.json',
-      secondsUntilNextSync: 21600
+      secondsUntilNextSync: 21600,
+      updatedAt: null,
+      staleDismissed: false
     };
 
     let countdownTimer = null;
@@ -386,6 +394,47 @@
         el.classList.add('opacity-0', 'translate-y-4');
         el.classList.remove('opacity-100', 'translate-y-0');
       }, 2400);
+    }
+
+    function formatUpdatedAt(ts) {
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return null;
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${mm}-${dd} ${hh}:${mi}`;
+    }
+
+    function statusTextWithSuffix(base) {
+      const f = state.updatedAt ? formatUpdatedAt(state.updatedAt) : null;
+      return f ? `${base} · 云端更新 ${f}` : base;
+    }
+
+    function applyStaleCheck(updatedAtRaw) {
+      const banner = document.getElementById('staleBanner');
+      const bannerText = document.getElementById('staleBannerText');
+      const ts = updatedAtRaw ? new Date(updatedAtRaw).getTime() : NaN;
+      if (!updatedAtRaw || isNaN(ts)) {
+        state.updatedAt = null;
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+        return;
+      }
+      state.updatedAt = ts;
+      state.staleDismissed = false;
+      const hoursOld = (Date.now() - ts) / 3600000;
+      if (hoursOld > 72) {
+        const days = Math.floor(hoursOld / 24);
+        bannerText.textContent = `片单已 ${days} 天未自动更新，可能触发了 GitHub 60天休眠，请打开 github.com/tanran2027-ctrl/vidda-tv-ranking 的 Actions 点「Enable workflow」恢复`;
+        if (!state.staleDismissed) {
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+        }
+      } else {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }
     }
 
     function loadPersisted() {
@@ -404,7 +453,8 @@
             const parsed = JSON.parse(nativeJson);
             if (Array.isArray(parsed.items) && parsed.items.length > 0) {
               state.items = parsed.items;
-              document.getElementById('syncStatusText').textContent = `电视缓存 · ${parsed.items.length} 部`;
+              applyStaleCheck(parsed.updatedAt);
+              document.getElementById('syncStatusText').textContent = statusTextWithSuffix(`电视缓存 · ${parsed.items.length} 部`);
             }
           }
         }
@@ -444,7 +494,8 @@
           if (Array.isArray(list) && list.length > 0) {
             state.items = list;
             state.visibleLimit = 25;
-            document.getElementById('syncStatusText').textContent = `已同步 ${list.length} 部`;
+            applyStaleCheck(!Array.isArray(data) ? data.updatedAt : null);
+            document.getElementById('syncStatusText').textContent = statusTextWithSuffix(`已同步 ${list.length} 部`);
             showToast(`已从远程订阅更新 ${list.length} 部影视榜单`);
           } else {
             throw new Error('无有效片单');
@@ -1038,6 +1089,12 @@
       syncFeed(true);
     });
     document.getElementById('closeSettingsBtn').addEventListener('click', closeOverlays);
+    document.getElementById('staleBannerDismiss').addEventListener('click', () => {
+      state.staleDismissed = true;
+      const banner = document.getElementById('staleBanner');
+      banner.classList.add('hidden');
+      banner.classList.remove('flex');
+    });
     document.getElementById('settingsModal').addEventListener('click', e => { if (e.target.id === 'settingsModal') closeOverlays(); });
 
     document.getElementById('importJsonInput').addEventListener('change', e => {
@@ -1051,7 +1108,8 @@
           if (!Array.isArray(list) || !list.length) throw new Error('无效片库');
           state.items = list;
           state.visibleLimit = 25;
-          document.getElementById('syncStatusText').textContent = `已导入 ${list.length} 部`;
+          applyStaleCheck(!Array.isArray(parsed) ? parsed.updatedAt : null);
+          document.getElementById('syncStatusText').textContent = statusTextWithSuffix(`已导入 ${list.length} 部`);
           closeOverlays();
           renderAll();
           showToast(`成功导入 ${list.length} 部影视作品`);
