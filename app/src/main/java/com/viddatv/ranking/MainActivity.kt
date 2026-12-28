@@ -1,7 +1,10 @@
 package com.viddatv.ranking
 
 import android.annotation.SuppressLint
+import android.app.SearchManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.webkit.JavascriptInterface
@@ -123,6 +126,27 @@ class MainActivity : AppCompatActivity() {
                 .putLong(RankingSyncWorker.KEY_INTERVAL_SEC, intervalSec)
                 .apply()
             schedulePeriodicSync()
+        }
+
+        @JavascriptInterface
+        fun openInVodApp(title: String) {
+            val pkg = "com.fongmi.android.tv"
+            val installed = try { packageManager.getLaunchIntentForPackage(pkg) != null } catch (e: Exception) { false }
+            if (!installed) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "未检测到影视仓，无法跳转", Toast.LENGTH_LONG).show() }
+                return
+            }
+            val intent = Intent().apply {
+                component = ComponentName(pkg, "$pkg.ui.activity.HomeActivity")
+                action = Intent.ACTION_SEARCH
+                putExtra(SearchManager.QUERY, title)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                runOnUiThread { startActivity(intent) }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "跳转影视仓失败", Toast.LENGTH_LONG).show() }
+            }
         }
     }
 }

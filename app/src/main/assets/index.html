@@ -187,7 +187,7 @@
         </div>
 
         <div id="posterScrollArea" class="no-scrollbar flex-1 overflow-y-auto px-1.5 pb-6 pt-1.5">
-          <div id="posterWall" class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"></div>
+          <div id="posterWall" class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"></div>
 
           <!-- Empty State -->
           <div id="emptyState" class="hidden flex-col items-center justify-center rounded-3xl border border-dashed border-tvBorder bg-tvCard/40 py-14 text-center">
@@ -779,11 +779,14 @@
               <div class="flex justify-between gap-3"><span class="text-slate-400">榜单亮点</span><span class="font-semibold text-amber-300 text-right">${item.heatDetail}</span></div>
             </div>
             <p class="mt-5 text-base leading-relaxed text-slate-200">${item.synopsis}</p>
-            <div class="mt-auto grid grid-cols-2 gap-3 pt-6">
-              <button type="button" data-modal-bookmark="${item.id}" class="tv-focusable rounded-2xl py-3.5 text-sm font-extrabold ${
-                saved ? 'border border-amber-500 bg-tvCard text-amber-400' : 'bg-amber-500 text-slate-950'
-              }">${saved ? '已想看（确认移出）' : '加入想看清单'}</button>
-              <button type="button" data-modal-close="1" class="tv-focusable rounded-2xl border border-tvBorder bg-tvCard py-3.5 text-sm font-bold text-slate-200">返回榜单</button>
+            <div class="mt-auto space-y-3 pt-6">
+              <button type="button" data-modal-vod="${item.id}" class="tv-focusable w-full rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-rose-900/30">▶ 去影视仓观看</button>
+              <div class="grid grid-cols-2 gap-3">
+                <button type="button" data-modal-bookmark="${item.id}" class="tv-focusable rounded-2xl py-3.5 text-sm font-extrabold ${
+                  saved ? 'border border-amber-500 bg-tvCard text-amber-400' : 'bg-amber-500 text-slate-950'
+                }">${saved ? '已想看（确认移出）' : '加入想看清单'}</button>
+                <button type="button" data-modal-close="1" class="tv-focusable rounded-2xl border border-tvBorder bg-tvCard py-3.5 text-sm font-bold text-slate-200">返回榜单</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1062,6 +1065,14 @@
     // Detail Modal listeners
     document.getElementById('detailModalBody').addEventListener('click', e => {
       if (e.target.closest('[data-modal-close]')) { closeOverlays(); return; }
+      const vod = e.target.closest('[data-modal-vod]');
+      if (vod) {
+        const it = state.items.find(i => i.id === vod.dataset.modalVod);
+        if (it && window.ViddaTVBridge && typeof window.ViddaTVBridge.openInVodApp === 'function') {
+          window.ViddaTVBridge.openInVodApp(it.title);
+        }
+        return;
+      }
       const bm = e.target.closest('[data-modal-bookmark]');
       if (bm) { toggleWatchlist(bm.dataset.modalBookmark); openDetailModal(bm.dataset.modalBookmark); }
     });
