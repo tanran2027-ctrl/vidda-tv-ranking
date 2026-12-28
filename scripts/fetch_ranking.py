@@ -211,14 +211,22 @@ def fetch_tmdb_deep():
 
 PROXY_IMG_BASE = "https://vidda-tv-ranking.pages.dev/img?u="
 
+def _shrink_hdslb(url: str) -> str:
+    # B站图床支持 @800w.webp 缩略后缀，把 1MB+ 原图压到几十~一百多 KB；已带缩放后缀则原样返回。
+    if "hdslb.com" not in url or "@" in url:
+        return url
+    return url + "@800w.webp"
+
 def wrap_poster(poster: str) -> str:
     # 豆瓣 / B站海报走 Pages 防盗链代理；已是代理地址则保持幂等；TMDB 等其余图床直连。
     if not poster or not poster.startswith("http"):
         return poster
     if poster.startswith(PROXY_IMG_BASE):
         return poster
-    if ("doubanio.com" in poster) or ("hdslb.com" in poster):
+    if "doubanio.com" in poster:
         return PROXY_IMG_BASE + urllib.parse.quote(poster, safe="")
+    if "hdslb.com" in poster:
+        return PROXY_IMG_BASE + urllib.parse.quote(_shrink_hdslb(poster), safe="")
     return poster
 
 def merge_and_dedupe(all_items):
