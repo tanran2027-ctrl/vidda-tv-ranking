@@ -7,5 +7,6 @@
 /app/build/
 /captures/
 *.apk
+!apk/*.apk
 *.keystore
 *.jks
