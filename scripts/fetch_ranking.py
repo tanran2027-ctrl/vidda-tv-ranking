@@ -248,16 +248,31 @@ def merge_and_dedupe(all_items):
             ex["platforms"] = list(dict.fromkeys(ex["platforms"] + item["platforms"]))
     return sorted(seen.values(), key=lambda x: (x.get("heatScore", 0), x.get("releaseDate", "")), reverse=True)
 
+def load_existing():
+    """读取现有片单作为兜底池：某一路源本次被封/超时，旧条目不被残缺新数据覆盖。"""
+    path = os.path.join("data", "ranking.json")
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f).get("items", [])
+    except Exception as e:
+        print(f"[WARN] 读取旧片单失败: {e}")
+        return []
+
 def main():
     collected = []
     collected.extend(fetch_bilibili_index())
     collected.extend(fetch_douban_deep())
     collected.extend(fetch_tmdb_deep())
 
-    merged = merge_and_dedupe(collected)
+    existing = load_existing()
+    # 新数据在前、旧兜底在后；同标题+分类时新条目优先，旧条目补缺。
+    merged = merge_and_dedupe(collected + existing)
     if not merged:
         print("本次未拉取到新数据，保留现有文件。")
         return
+    print(f"本次新抓 {len(collected)} 部，合并旧片单 {len(existing)} 部，去重后 {len(merged)} 部")
 
     for item in merged:
         item["poster"] = wrap_poster(item.get("poster", ""))
