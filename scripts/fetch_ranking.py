@@ -209,6 +209,18 @@ def fetch_tmdb_deep():
                 break
     return results
 
+PROXY_IMG_BASE = "https://vidda-tv-ranking.pages.dev/img?u="
+
+def wrap_poster(poster: str) -> str:
+    # 豆瓣 / B站海报走 Pages 防盗链代理；已是代理地址则保持幂等；TMDB 等其余图床直连。
+    if not poster or not poster.startswith("https://"):
+        return poster
+    if poster.startswith(PROXY_IMG_BASE):
+        return poster
+    if ("doubanio.com" in poster) or ("hdslb.com" in poster):
+        return PROXY_IMG_BASE + urllib.parse.quote(poster, safe="")
+    return poster
+
 def merge_and_dedupe(all_items):
     seen = {}
     for item in all_items:
@@ -238,6 +250,9 @@ def main():
     if not merged:
         print("本次未拉取到新数据，保留现有文件。")
         return
+
+    for item in merged:
+        item["poster"] = wrap_poster(item.get("poster", ""))
 
     os.makedirs("data", exist_ok=True)
     payload = {

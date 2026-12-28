@@ -24,7 +24,7 @@ class RankingSyncWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val feedUrl = prefs.getString(KEY_FEED_URL, "")?.trim().orEmpty()
+        val feedUrl = prefs.getString(KEY_FEED_URL, "https://vidda-tv-ranking.pages.dev/data/ranking.json")?.trim().orEmpty()
         if (!feedUrl.startsWith("https://")) {
             return@withContext Result.success()
         }
