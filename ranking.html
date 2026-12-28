@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>坦然影视TV · 全网热榜</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; }
+  body {
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#0B1F16;
+    background-image:linear-gradient(160deg,#12352A 0%,#0B1F16 60%,#081712 100%);
+    color:#EAF2EC; overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  header { padding:22px 32px 10px; }
+  .brand { font-size:30px; font-weight:700; letter-spacing:1px; }
+  .brand .sub { font-size:16px; color:#9DB8A8; font-weight:400; margin-left:14px; }
+  .upd { font-size:14px; color:#7E9988; margin-top:6px; }
+  .cats { display:flex; gap:12px; padding:14px 32px; }
+  .cat {
+    padding:9px 22px; border-radius:999px; font-size:17px; cursor:pointer;
+    background:rgba(255,255,255,.08); color:#C9D8CE; border:1px solid transparent;
+  }
+  .cat.focus { background:#166534; color:#fff; border-color:#34D399; }
+  .wall {
+    flex:1; overflow-y:auto; padding:8px 32px 32px;
+    display:grid; grid-template-columns:repeat(6,1fr); gap:20px 18px; align-content:start;
+  }
+  .card {
+    border-radius:14px; overflow:hidden; background:#163026; cursor:pointer;
+    border:2px solid transparent; outline:none; position:relative;
+  }
+  .card.focus { border-color:#34D399; transform:scale(1.03); }
+  .poster { width:100%; aspect-ratio:2/3; object-fit:cover; display:block; background:#1E3A2E; }
+  .info { padding:10px 12px 12px; }
+  .title { font-size:17px; font-weight:600; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .meta { font-size:13px; color:#9DB8A8; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .badge {
+    position:absolute; top:10px; left:10px; font-size:12px; font-weight:700;
+    background:rgba(22,101,52,.85); color:#D1FAE5; border-radius:8px; padding:3px 9px;
+  }
+  .empty { grid-column:1/-1; text-align:center; color:#7E9988; font-size:18px; padding:60px 0; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">坦然影视TV<span class="sub">全网热播榜</span></div>
+    <div class="upd" id="upd">正在加载片单…</div>
+  </header>
+  <nav class="cats" id="cats"></nav>
+  <main class="wall" id="wall"></main>
+
+<script>
+  var ALL = [], shown = [], COL = 6, row = 0, col = 0, filter = '全部';
+  var CATS = ['全部','电影','电视剧','动漫'];
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function applyFilter() {
+    shown = filter === '全部' ? ALL.slice() : ALL.filter(function(i){ return i.category === filter; });
+    row = 0; col = 0;
+    render();
+  }
+
+  function render() {
+    var wall = document.getElementById('wall');
+    wall.innerHTML = '';
+    if (!shown.length) { wall.appendChild(el('div','empty','暂无片单')); return; }
+    shown.forEach(function(item, idx) {
+      var card = el('div','card');
+      card.dataset.idx = idx;
+      var poster = el('img','poster');
+      poster.src = item.poster || '';
+      poster.alt = item.title || '';
+      poster.onerror = function(){ this.style.background='#1E3A2E'; this.removeAttribute('src'); };
+      card.appendChild(poster);
+      if (item.badgeText) card.appendChild(el('div','badge', item.badgeText));
+      var info = el('div','info');
+      info.appendChild(el('div','title', item.title || ''));
+      info.appendChild(el('div','meta', item.meta || item.category || ''));
+      card.appendChild(info);
+      wall.appendChild(card);
+    });
+    focusCard(true);
+  }
+
+  function cards() { return Array.prototype.slice.call(document.querySelectorAll('.card')); }
+
+  function focusCard(instant) {
+    var list = cards();
+    list.forEach(function(c){ c.classList.remove('focus'); });
+    if (!list.length) return;
+    var idx = row * COL + col;
+    if (idx >= list.length) { idx = list.length - 1; row = Math.floor(idx/COL); col = idx % COL; }
+    var card = list[idx];
+    card.classList.add('focus');
+    card.scrollIntoView({ block:'nearest', inline:'nearest', behavior: instant ? 'auto' : 'smooth' });
+  }
+
+  function invokeSearch(title) {
+    try {
+      var req = String(Date.now()) + Math.random();
+      if (window.fongmiBridge && window.fongmiBridge.invoke) {
+        window.fongmiBridge.invoke(req, 'app.search', JSON.stringify({ keyword: title, direct: false }));
+      }
+    } catch (e) {}
+  }
+
+  function onEnter() {
+    var list = cards();
+    var card = list[row * COL + col];
+    if (card) {
+      var idx = Number(card.dataset.idx);
+      var item = shown[idx];
+      if (item) invokeSearch(item.title);
+    }
+  }
+
+  document.addEventListener('keydown', function(e) {
+    var list = cards();
+    if (!list.length) return;
+    var maxRow = Math.ceil(list.length / COL) - 1;
+    var handled = true;
+    if (e.key === 'ArrowLeft') { col = Math.max(0, col - 1); }
+    else if (e.key === 'ArrowRight') { col = Math.min(COL - 1, col + 1); }
+    else if (e.key === 'ArrowUp') { row = Math.max(0, row - 1); }
+    else if (e.key === 'ArrowDown') { row = Math.min(maxRow, row + 1); }
+    else if (e.key === 'Enter' || e.key === 'NumpadEnter') { onEnter(); }
+    else { handled = false; }
+    if (handled) { e.preventDefault(); focusCard(false); }
+  });
+
+  function renderCats() {
+    var nav = document.getElementById('cats');
+    nav.innerHTML = '';
+    CATS.forEach(function(c) {
+      var b = el('button','cat' + (c === filter ? ' focus' : ''), c);
+      b.onclick = function(){ filter = c; applyFilter(); };
+      nav.appendChild(b);
+    });
+  }
+
+  fetch('data/ranking.json')
+    .then(function(r){ return r.json(); })
+    .then(function(d) {
+      ALL = d.items || [];
+      var up = d.updatedAt ? new Date(d.updatedAt).toLocaleString('zh-CN') : '';
+      document.getElementById('upd').textContent = '共 ' + ALL.length + ' 部 · 更新于 ' + up;
+      renderCats();
+      applyFilter();
+    })
+    .catch(function() {
+      document.getElementById('upd').textContent = '片单加载失败，请检查网络';
+      renderCats();
+    });
+</script>
+</body>
+</html>

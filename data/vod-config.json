@@ -2,9 +2,10 @@
  "sites": [
   {
    "key": "巨量",
-   "name": "巨量",
+   "name": "全网热榜",
    "type": 1,
    "api": "https://api.juliang.live/api/provide/vod/",
+   "homePage": "https://vidda-tv-ranking.pages.dev/ranking.html",
    "searchable": 1,
    "quickSearch": 1,
    "filterable": 1,
