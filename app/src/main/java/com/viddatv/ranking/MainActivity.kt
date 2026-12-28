@@ -1,0 +1,128 @@
+package com.viddatv.ranking
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Bundle
+import android.view.KeyEvent
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+    private var lastBackPressMs: Long = 0L
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        webView = WebView(this).apply {
+            setBackgroundColor(0xFF07090F.toInt())
+            isFocusable = true
+            isFocusableInTouchMode = true
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.allowFileAccess = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.mediaPlaybackRequiresUserGesture = false
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+            addJavascriptInterface(TVBridge(), "ViddaTVBridge")
+        }
+        setContentView(webView)
+        webView.loadUrl("file:///android_asset/index.html")
+        webView.requestFocus()
+
+        schedulePeriodicSync()
+    }
+
+    private fun schedulePeriodicSync() {
+        val prefs = getSharedPreferences(RankingSyncWorker.PREFS_NAME, Context.MODE_PRIVATE)
+        val intervalSec = prefs.getLong(RankingSyncWorker.KEY_INTERVAL_SEC, 21600L)
+        if (intervalSec <= 0L) {
+            WorkManager.getInstance(this).cancelUniqueWork(RankingSyncWorker.WORK_NAME)
+            return
+        }
+        val minutes = maxOf(15L, intervalSec / 60L)
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = PeriodicWorkRequestBuilder<RankingSyncWorker>(minutes, TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            RankingSyncWorker.WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request
+        )
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val tvKey = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> "ArrowUp"
+                KeyEvent.KEYCODE_DPAD_DOWN -> "ArrowDown"
+                KeyEvent.KEYCODE_DPAD_LEFT -> "ArrowLeft"
+                KeyEvent.KEYCODE_DPAD_RIGHT -> "ArrowRight"
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> "Enter"
+                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO -> "Menu"
+                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> "PageUp"
+                KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> "PageDown"
+                KeyEvent.KEYCODE_BACK -> "Back"
+                else -> null
+            }
+
+            if (tvKey == "Back") {
+                webView.evaluateJavascript("window.onViddaRemoteKey && window.onViddaRemoteKey('Back')") { result ->
+                    if (result?.contains("at_root") == true) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastBackPressMs < 2000L) {
+                            finish()
+                        } else {
+                            lastBackPressMs = now
+                            Toast.makeText(this, "再按一次返回键退出全网影视热榜", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                return true
+            }
+
+            if (tvKey != null) {
+                webView.evaluateJavascript("window.onViddaRemoteKey && window.onViddaRemoteKey('$tvKey')", null)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    inner class TVBridge {
+        @JavascriptInterface
+        fun getCachedRanking(): String {
+            val file = File(filesDir, RankingSyncWorker.CACHE_FILE_NAME)
+            return if (file.exists()) file.readText(Charsets.UTF_8) else ""
+        }
+
+        @JavascriptInterface
+        fun saveSyncConfig(feedUrl: String, intervalSec: Long) {
+            val prefs = getSharedPreferences(RankingSyncWorker.PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putString(RankingSyncWorker.KEY_FEED_URL, feedUrl)
+                .putLong(RankingSyncWorker.KEY_INTERVAL_SEC, intervalSec)
+                .apply()
+            schedulePeriodicSync()
+        }
+    }
+}

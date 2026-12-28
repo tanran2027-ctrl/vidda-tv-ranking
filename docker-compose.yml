@@ -1,0 +1,11 @@
+services:
+  vidda-ranking-server:
+    build: .
+    container_name: vidda-ranking-server
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      - TMDB_API_KEY=${TMDB_API_KEY:-}
+    volumes:
+      - ./data:/app/data
