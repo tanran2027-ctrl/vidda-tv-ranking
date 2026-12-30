@@ -3,7 +3,26 @@
 <head>
 <meta charset="UTF-8" />
 <!-- 电视固定 1920×1080 设计画布：dpr=2 的电视如果不锁宽度，CSS 空间只剩 960×540，一屏只能放四五个 -->
-<meta name="viewport" content="width=1920, initial-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="viewport" content="width=1920, initial-scale=0.5, minimum-scale=0.5, maximum-scale=0.5, user-scalable=no" />
+<script>
+/* 电视 WebView 自适配：按 1920x1080 设计画布做布局，
+   若 WebView 没把 1920 画布缩到屏幕宽度（innerWidth 明显小于 1920），
+   用 zoom 把整块画布等比压进当前视口，保证"1 屏铺满 8 列"。 */
+(function fitDesignCanvas(){
+  var DESIGN = 1920;
+  /* visualViewport.width 是屏幕上真正能看到的 CSS 宽度：
+     1920 画布正确缩放时它也等于 1920；若显示被裁掉一半，它会接近 960 */
+  var vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 0;
+  if (vw > 0 && Math.abs(vw - DESIGN) > 80) {
+    document.documentElement.style.zoom = vw / DESIGN;
+  }
+  /* 内联兜底：window 尺寸变化（电视切分辨率）时重算一次 */
+  window.addEventListener('resize', function(){
+    var w = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 0;
+    if (w > 0) document.documentElement.style.zoom = (Math.abs(w - DESIGN) > 80) ? (w / DESIGN) : 1;
+  });
+})();
+</script>
 <title>影视热榜 TV</title>
 <style>
 :root{
