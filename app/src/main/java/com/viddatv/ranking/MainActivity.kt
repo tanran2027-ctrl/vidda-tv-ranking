@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
     /** 首次安装、缓存超 6 小时、或本地海报还没预热时立即拉一次 */
     private fun syncNowIfStale() {
         val cacheFile = File(filesDir, RankingSyncWorker.CACHE_FILE_NAME)
-        val fresh = cacheFile.exists() && (System.currentTimeMillis() - cacheFile.lastModified()) < 6 * 3600_000L
+        val fresh = cacheFile.exists() && (System.currentTimeMillis() - cacheFile.lastModified()) < 2 * 3600_000L
         val coversReady = File(filesDir, "covers").listFiles()?.isNotEmpty() == true
         if (fresh && coversReady) return
         val request = OneTimeWorkRequestBuilder<RankingSyncWorker>()
@@ -92,7 +92,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun schedulePeriodicSync() {
         val prefs = getSharedPreferences(RankingSyncWorker.PREFS_NAME, Context.MODE_PRIVATE)
-        val intervalSec = prefs.getLong(RankingSyncWorker.KEY_INTERVAL_SEC, 21600L)
+        val rawInterval = prefs.getLong(RankingSyncWorker.KEY_INTERVAL_SEC, 7200L)
+        // 老版本默认 6 小时，视同未自定义，统一迁到 2 小时
+        val intervalSec = if (rawInterval == 21600L) 7200L else rawInterval
         if (intervalSec <= 0L) {
             WorkManager.getInstance(this).cancelUniqueWork(RankingSyncWorker.WORK_NAME)
             return

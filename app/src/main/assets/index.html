@@ -470,9 +470,9 @@ const INITIAL_ITEMS = [
       watchlist: new Set(),
       focusedItemId: INITIAL_ITEMS[0].id,
       visibleLimit: 32,
-      syncIntervalSec: 21600,
+      syncIntervalSec: 7200,
       feedUrl: 'https://vidda-tv-ranking.pages.dev/data/ranking.json',
-      secondsUntilNextSync: 21600,
+      secondsUntilNextSync: 7200,
       updatedAt: null,
       staleDismissed: false
     };
@@ -553,7 +553,7 @@ const INITIAL_ITEMS = [
         const cfg = localStorage.getItem('vidda_tv_sync_cfg_v2');
         if (cfg) {
           const parsed = JSON.parse(cfg);
-          if (typeof parsed.syncIntervalSec === 'number') state.syncIntervalSec = parsed.syncIntervalSec;
+          if (typeof parsed.syncIntervalSec === 'number' && parsed.syncIntervalSec !== 21600) state.syncIntervalSec = parsed.syncIntervalSec;
           if (typeof parsed.feedUrl === 'string' && parsed.feedUrl.trim()) state.feedUrl = parsed.feedUrl;
         }
         if (window.ViddaTVBridge && typeof window.ViddaTVBridge.getCachedRanking === 'function') {
@@ -847,6 +847,7 @@ const INITIAL_ITEMS = [
     function renderSettingsIntervals() {
       const opts = [
         { sec: 3600, label: '每 1 小时' },
+        { sec: 7200, label: '每 2 小时' },
         { sec: 21600, label: '每 6 小时' },
         { sec: 86400, label: '每天一次' },
         { sec: 0, label: '仅手动' }
