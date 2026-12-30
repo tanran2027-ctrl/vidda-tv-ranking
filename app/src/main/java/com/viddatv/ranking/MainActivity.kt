@@ -77,11 +77,12 @@ class MainActivity : AppCompatActivity() {
         syncNowIfStale()
     }
 
-    /** 首次安装或缓存超过 6 小时时立即拉一次，避免刚装上只有内置 37 部 */
+    /** 首次安装、缓存超 6 小时、或本地海报还没预热时立即拉一次 */
     private fun syncNowIfStale() {
         val cacheFile = File(filesDir, RankingSyncWorker.CACHE_FILE_NAME)
         val fresh = cacheFile.exists() && (System.currentTimeMillis() - cacheFile.lastModified()) < 6 * 3600_000L
-        if (fresh) return
+        val coversReady = File(filesDir, "covers").listFiles()?.isNotEmpty() == true
+        if (fresh && coversReady) return
         val request = OneTimeWorkRequestBuilder<RankingSyncWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
