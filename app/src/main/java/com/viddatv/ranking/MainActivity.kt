@@ -39,6 +39,12 @@ class MainActivity : AppCompatActivity() {
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
             settings.allowFileAccess = true
+            // 页面按 1920x1080 设计画布布局，必须开宽视口 + 概览模式整页缩放到屏幕，
+            // 否则 dpr=2 的电视上只能看到布局的左半部分
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.setSupportZoom(false)
+            settings.builtInZoomControls = false
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.mediaPlaybackRequiresUserGesture = false
             webViewClient = WebViewClient()
