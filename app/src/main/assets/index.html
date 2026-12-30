@@ -549,6 +549,27 @@ const INITIAL_ITEMS = [
       state.secondsUntilNextSync = state.syncIntervalSec;
     }
 
+    /* 电视端 WorkManager 后台同步可能比页面启动晚几十秒完成：
+       启动后再轮询几次原生缓存，一旦缓存条数比当前片单多就热替换，用户不必重启 App */
+    function refreshFromNativeCache() {
+      try {
+        if (!(window.ViddaTVBridge && typeof window.ViddaTVBridge.getCachedRanking === 'function')) return;
+        const raw = window.ViddaTVBridge.getCachedRanking();
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed) ? parsed : parsed.items;
+        if (!Array.isArray(list) || !list.length) return;
+        if (list.length <= state.items.length) return;
+        state.items = list;
+        state.visibleLimit = 32;
+        applyStaleCheck(Array.isArray(parsed) ? null : parsed.updatedAt);
+        const el = document.getElementById('syncStatusText');
+        if (el) el.textContent = statusTextWithSuffix(`电视缓存 · ${list.length} 部`);
+        renderAll();
+        showToast(`片单已更新到 ${list.length} 部`);
+      } catch (e) {}
+    }
+
     function savePersisted() {
       try {
         localStorage.setItem('vidda_tv_watchlist_v2', JSON.stringify(Array.from(state.watchlist)));
@@ -1196,6 +1217,9 @@ const INITIAL_ITEMS = [
       const firstTile = document.querySelector('.poster-tile');
       if (firstTile) firstTile.focus();
     }, 80);
+
+    // 后台同步通常比页面加载晚完成，这里补几次热更新
+    [3000, 8000, 15000, 25000, 40000].forEach(ms => setTimeout(refreshFromNativeCache, ms));
 
 </script>
 </body>

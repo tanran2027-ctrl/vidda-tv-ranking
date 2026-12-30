@@ -16,7 +16,9 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.io.File
@@ -56,6 +58,19 @@ class MainActivity : AppCompatActivity() {
         webView.requestFocus()
 
         schedulePeriodicSync()
+        syncNowIfStale()
+    }
+
+    /** 首次安装或缓存超过 6 小时时立即拉一次，避免刚装上只有内置 37 部 */
+    private fun syncNowIfStale() {
+        val cacheFile = File(filesDir, RankingSyncWorker.CACHE_FILE_NAME)
+        val fresh = cacheFile.exists() && (System.currentTimeMillis() - cacheFile.lastModified()) < 6 * 3600_000L
+        if (fresh) return
+        val request = OneTimeWorkRequestBuilder<RankingSyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(this)
+            .enqueueUniqueWork("${RankingSyncWorker.WORK_NAME}_now", ExistingWorkPolicy.REPLACE, request)
     }
 
     private fun schedulePeriodicSync() {
