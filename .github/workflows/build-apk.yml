@@ -5,24 +5,76 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
-      - name: Build Debug APK
+
+      - name: Restore fixed keystore
+        env:
+          KS_B64: ${{ secrets.TANRAN_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::error::缺少 TANRAN_KEYSTORE_B64，无法固定签名"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/keys"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/keys/tanran.jks"
+          keytool -list -keystore "$RUNNER_TEMP/keys/tanran.jks" \
+            -storepass "${{ secrets.TANRAN_KEYSTORE_PASS }}" | head -5
+
+      - name: Build signed APK
+        env:
+          TANRAN_KEYSTORE_PATH: ${{ runner.temp }}/keys/tanran.jks
+          TANRAN_KEYSTORE_PASS: ${{ secrets.TANRAN_KEYSTORE_PASS }}
+          TANRAN_KEY_ALIAS: ${{ secrets.TANRAN_KEY_ALIAS }}
+          TANRAN_KEY_PASS: ${{ secrets.TANRAN_KEY_PASS }}
         run: gradle assembleDebug
-      - name: Upload Vidda TV APK
+
+      - name: Read version
+        id: ver
+        run: |
+          VN=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VC=$(grep -oE 'versionCode = [0-9]+' app/build.gradle.kts | head -1 | grep -oE '[0-9]+')
+          echo "version_name=$VN" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VC" >> "$GITHUB_OUTPUT"
+          echo "APK v$VN ($VC)"
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ViddaTV-VideoRanking-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VN: ${{ steps.ver.outputs.version_name }}
+          VC: ${{ steps.ver.outputs.version_code }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "vidda-ranking-$VN.apk"
+          SHA=$(sha256sum "vidda-ranking-$VN.apk" | cut -d' ' -f1)
+          cat > update.json <<EOF
+          {"versionName":"$VN","versionCode":$VC,"apk":"vidda-ranking-$VN.apk","sha256":"$SHA","desc":"影视热榜 TV v$VN"}
+          EOF
+          gh release delete "v$VN" --yes 2>/dev/null || true
+          gh release create "v$VN" \
+            "vidda-ranking-$VN.apk" \
+            update.json \
+            --title "影视热榜 TV v$VN" \
+            --notes "版本 $VN（versionCode $VC）"
