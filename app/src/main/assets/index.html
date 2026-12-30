@@ -427,10 +427,21 @@ const INITIAL_ITEMS = [
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
 
-    // 图片加载失败时用同色系渐变占位，避免大面积破图与反复重试
+    // 图片加载失败：先重试一次（电视网络抖动居多），仍失败才用同色系渐变占位
     window.imgFallback = function (img) {
-      if (img.dataset.failed === '1') return;
-      img.dataset.failed = '1';
+      if (img.dataset.failed === '2') return;
+      if (img.dataset.failed !== '1') {
+        img.dataset.failed = '1';
+        const base = img.dataset.src || img.getAttribute('src') || '';
+        img.dataset.src = base;
+        setTimeout(() => {
+          if (!base) return;
+          const sep = base.indexOf('?') >= 0 ? '&' : '?';
+          img.src = base + sep + 'rt=' + Date.now();
+        }, 400 + Math.floor(Math.random() * 600));
+        return;
+      }
+      img.dataset.failed = '2';
       const t = img.getAttribute('alt') || '';
       img.src = makePosterSvg(t, '暂无海报', '#0f172a', '#1e293b', '#f5a524');
     };
