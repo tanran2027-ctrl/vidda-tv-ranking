@@ -2,24 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<!-- 电视固定 1920×1080 设计画布：dpr=2 的电视如果不锁宽度，CSS 空间只剩 960×540，一屏只能放四五个 -->
-<meta name="viewport" content="width=1920, initial-scale=0.5, minimum-scale=0.5, maximum-scale=0.5, user-scalable=no" />
+<!-- 页面按 1920x1080 设计画布排版；视口用真实屏幕宽度（电视 1920 物理像素 / dpr2 = 960 CSS px），
+     再把整块画布等比压进视口，保证一屏铺满 8 列，而不是被裁掉一半 -->
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
 <script>
-/* 电视 WebView 自适配：按 1920x1080 设计画布做布局，
-   若 WebView 没把 1920 画布缩到屏幕宽度（innerWidth 明显小于 1920），
-   用 zoom 把整块画布等比压进当前视口，保证"1 屏铺满 8 列"。 */
 (function fitDesignCanvas(){
   var DESIGN = 1920;
-  /* visualViewport.width 是屏幕上真正能看到的 CSS 宽度：
-     1920 画布正确缩放时它也等于 1920；若显示被裁掉一半，它会接近 960 */
-  var vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 0;
-  if (vw > 0 && Math.abs(vw - DESIGN) > 80) {
-    document.documentElement.style.zoom = vw / DESIGN;
-  }
-  /* 内联兜底：window 尺寸变化（电视切分辨率）时重算一次 */
+  var vw = window.innerWidth || 960;
+  document.documentElement.style.zoom = vw / DESIGN;
   window.addEventListener('resize', function(){
-    var w = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 0;
-    if (w > 0) document.documentElement.style.zoom = (Math.abs(w - DESIGN) > 80) ? (w / DESIGN) : 1;
+    var w = window.innerWidth || DESIGN;
+    document.documentElement.style.zoom = w / DESIGN;
   });
 })();
 </script>
@@ -109,34 +102,40 @@ body{display:flex;flex-direction:column}
 #quickResetBtn{height:34px;padding:0 14px;border-radius:9px;border:1px solid rgba(245,165,36,.5);
   background:rgba(245,165,36,.14);color:var(--amber);font-size:14px;font-weight:700;cursor:pointer}
 
-#posterScrollArea{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 6px 20px 0}
-#posterWall{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:18px 16px}
+#posterScrollArea{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 6px 22px 0}
+#posterWall{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:26px 18px}
 
-/* 海报卡：无阴影、无模糊，只留描边，保证 TV GPU 不掉帧 */
-.poster-tile{display:flex;flex-direction:column;cursor:pointer;border-radius:12px;
-  border:2px solid transparent;background:var(--card);overflow:hidden;
-  transition:border-color .12s linear, transform .12s linear}
-.poster-tile:focus{outline:none;border-color:#fff;transform:scale(1.035);z-index:5;
-  box-shadow:0 0 0 2px rgba(245,165,36,.85)}
-.poster-thumb{position:relative;width:100%;aspect-ratio:2/3;background:#1b2431;overflow:hidden}
+/* 海报卡：海报直接贴边（不套深灰底板），文字两行在海报下方，接近爱奇艺/腾讯 TV 的层级 */
+.poster-tile{display:flex;flex-direction:column;gap:9px;cursor:pointer;border-radius:12px;padding:0;
+  background:transparent;border:none;transition:transform .13s linear}
+.poster-thumb{position:relative;width:100%;aspect-ratio:2/3;background:#1b2431;overflow:hidden;border-radius:10px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);transition:box-shadow .13s linear}
+.poster-tile:focus{outline:none;transform:scale(1.045);z-index:5}
+.poster-tile:focus .poster-thumb{box-shadow:0 0 0 3px #fff,0 16px 40px rgba(0,0,0,.62)}
 .poster-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.poster-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,0) 32%,rgba(0,0,0,0) 62%,rgba(0,0,0,.72) 100%)}
-.poster-rank{position:absolute;left:8px;top:8px;padding:2px 8px;border-radius:6px;font-size:13px;font-weight:800}
-.poster-rank.r1{background:linear-gradient(135deg,#fbbf24,#d97706);color:#0b0f16}
-.poster-rank.r2{background:linear-gradient(135deg,#e2e8f0,#94a3b8);color:#0b0f16}
-.poster-rank.r3{background:linear-gradient(135deg,#fb923c,#c2410c);color:#fff}
-.poster-rank.rn{background:rgba(6,8,13,.8);color:#e9eef7;border:1px solid rgba(154,167,187,.35)}
-.poster-score{position:absolute;right:8px;top:8px;padding:2px 8px;border-radius:6px;font-size:13px;font-weight:800;
-  background:rgba(6,8,13,.82);color:#fbbf24}
-.poster-score.hot{background:rgba(220,38,38,.92);color:#fff}
-.poster-foot{position:absolute;left:8px;right:8px;bottom:7px;display:flex;align-items:center;justify-content:space-between}
-.poster-dots{display:flex;gap:4px}
-.dot{width:9px;height:9px;border-radius:50%;border:1px solid rgba(6,8,13,.55)}
+.poster-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,0) 34%,rgba(0,0,0,0) 60%,rgba(0,0,0,.78) 100%)}
+.poster-rank{position:absolute;left:9px;top:9px;height:24px;padding:0 9px;border-radius:7px;
+  font-size:13px;font-weight:800;display:flex;align-items:center;letter-spacing:.3px}
+.poster-rank.r1{background:linear-gradient(135deg,#fdd34d,#e08207);color:#161006}
+.poster-rank.r2{background:linear-gradient(135deg,#f1f5f9,#9aa8bd);color:#161006}
+.poster-rank.r3{background:linear-gradient(135deg,#fd9b5c,#b93f0c);color:#fff}
+.poster-rank.rn{background:rgba(6,8,13,.72);color:#cfd8e6;border:1px solid rgba(154,167,187,.32)}
+.poster-score{position:absolute;right:9px;top:9px;height:24px;padding:0 9px;border-radius:7px;
+  font-size:13px;font-weight:800;display:flex;align-items:center;gap:3px;
+  background:rgba(6,8,13,.78);color:#fdc94d}
+.poster-score.hot{background:rgba(214,35,55,.94);color:#fff}
+.poster-foot{position:absolute;left:9px;right:9px;bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.poster-dots{display:flex;gap:5px}
+.dot{width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1px rgba(6,8,13,.5)}
 .dot.p-tx{background:#fb923c}.dot.p-iqiyi{background:#34d399}.dot.p-youku{background:#38bdf8}
 .dot.p-bili{background:#f472b6}.dot.p-mango{background:#fbbf24}.dot.p-other{background:#94a3b8}
-.poster-heat{font-size:13px;font-weight:800;color:#fbbf24}
-.poster-name{padding:8px 10px 9px;font-size:17px;font-weight:700;white-space:nowrap;
+.poster-heat{font-size:13px;font-weight:800;color:#fdc94d;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.poster-meta{display:flex;flex-direction:column;gap:2px;padding:0 2px}
+.poster-name{font-size:17px;font-weight:700;line-height:1.25;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;color:var(--txt)}
+.poster-tile:focus .poster-name{color:#fff}
+.poster-sub{font-size:13px;line-height:1.2;color:var(--txt3);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
 
 #emptyState{display:none;flex-direction:column;align-items:center;justify-content:center;
   padding:120px 0;border:1px dashed var(--line2);border-radius:16px;background:rgba(19,26,37,.5)}
@@ -147,7 +146,8 @@ body{display:flex;flex-direction:column}
   background:var(--amber);color:#0b0f16;font-size:16px;font-weight:800;cursor:pointer}
 
 /* ============ 覆盖层：纯 rgba，不用 backdrop-filter ============ */
-.overlay{position:fixed;inset:0;z-index:50;background:rgba(3,5,9,.82)}
+.overlay{position:fixed;left:0;top:0;width:1920px;height:1080px;z-index:50;background:rgba(3,5,9,.86);
+  display:flex;align-items:center;justify-content:center}
 #filterDrawer{justify-content:flex-end}
 .drawer{width:540px;height:100%;display:flex;flex-direction:column;justify-content:space-between;
   background:var(--panel);border-left:1px solid var(--line);padding:28px;overflow-y:auto}
@@ -758,7 +758,10 @@ const INITIAL_ITEMS = [
                 <span class="poster-heat">🔥 ${item.heatScore}</span>
               </div>
             </div>
-            <div class="poster-name">${item.title}</div>
+            <div class="poster-meta">
+              <div class="poster-name">${item.title}</div>
+              <div class="poster-sub">${item.meta || item.category || ''}</div>
+            </div>
           </article>
         `;
       }).join('');
