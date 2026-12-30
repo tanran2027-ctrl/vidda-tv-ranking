@@ -427,15 +427,20 @@ const INITIAL_ITEMS = [
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
 
-    // 图片加载失败：先重试一次（电视网络抖动居多），仍失败才用同色系渐变占位
+    // 图片加载失败：本地缓存图失败先回落远程图，远程失败再重试一次，最后才用占位
     window.imgFallback = function (img) {
       if (img.dataset.failed === '2') return;
+      const remote = img.dataset.remote || '';
       if (img.dataset.failed !== '1') {
         img.dataset.failed = '1';
-        const base = img.dataset.src || img.getAttribute('src') || '';
-        img.dataset.src = base;
+        const cur = img.getAttribute('src') || '';
+        if (remote && cur.indexOf('appassets.androidplatform.net') >= 0) {
+          img.src = remote;   // 本地图坏了，换远程
+          return;
+        }
+        const base = remote || cur;
+        if (!base) return;
         setTimeout(() => {
-          if (!base) return;
           const sep = base.indexOf('?') >= 0 ? '&' : '?';
           img.src = base + sep + 'rt=' + Date.now();
         }, 400 + Math.floor(Math.random() * 600));
@@ -474,6 +479,23 @@ const INITIAL_ITEMS = [
 
     let countdownTimer = null;
     let toastTimer = null;
+
+    /* 本地预热海报映射：原始地址 -> https://appassets.androidplatform.net/covers/xxx
+       电视上远程海报要好几十秒，命中本地就直接出图 */
+    const LOCAL_COVER_BASE = 'https://appassets.androidplatform.net/';
+    const coverMap = Object.create(null);
+    function loadCoverManifest() {
+      try {
+        if (!(window.ViddaTVBridge && typeof window.ViddaTVBridge.getCoverManifest === 'function')) return;
+        const raw = window.ViddaTVBridge.getCoverManifest();
+        if (!raw) return;
+        const obj = JSON.parse(raw);
+        Object.keys(obj).forEach(k => { coverMap[k] = LOCAL_COVER_BASE + obj[k]; });
+      } catch (e) {}
+    }
+    function coverSrc(url) {
+      return coverMap[url] || url;
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -563,6 +585,7 @@ const INITIAL_ITEMS = [
         state.items = list;
         state.visibleLimit = 32;
         applyStaleCheck(Array.isArray(parsed) ? null : parsed.updatedAt);
+        loadCoverManifest();
         const el = document.getElementById('syncStatusText');
         if (el) el.textContent = statusTextWithSuffix(`电视缓存 · ${list.length} 部`);
         renderAll();
@@ -781,7 +804,7 @@ const INITIAL_ITEMS = [
           <article tabindex="0" role="button" data-zone="wall" data-index="${idx}"
             data-item-id="${item.id}" data-rank="${rank}" class="tv-focusable poster-tile">
             <div class="poster-thumb">
-              <img src="${item.poster}" alt="${item.title}" loading="lazy" decoding="async" onerror="imgFallback(this)" />
+              <img src="${coverSrc(item.poster)}" data-remote="${item.poster}" alt="${item.title}" loading="lazy" decoding="async" onerror="imgFallback(this)" />
               <div class="poster-shade"></div>
               <span class="poster-rank ${rankCls}">${rank <= 3 ? `TOP ${rank}` : `#${rank}`}</span>
               ${scoreTag}
@@ -842,7 +865,7 @@ const INITIAL_ITEMS = [
       document.getElementById('detailModalBody').innerHTML = `
         <div class="detail-wrap">
           <div class="detail-poster">
-            <img src="${item.poster}" alt="${item.title}" onerror="imgFallback(this)" />
+            <img src="${coverSrc(item.poster)}" data-remote="${item.poster}" alt="${item.title}" onerror="imgFallback(this)" />
           </div>
           <div class="detail-body">
             <div class="detail-tags">
@@ -1209,6 +1232,7 @@ const INITIAL_ITEMS = [
       }
     });
 
+    loadCoverManifest();
     loadPersisted();
     renderAll();
     startCountdownLoop();

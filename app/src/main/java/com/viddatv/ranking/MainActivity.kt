@@ -9,11 +9,14 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.webkit.WebViewAssetLoader
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -49,7 +52,20 @@ class MainActivity : AppCompatActivity() {
             settings.builtInZoomControls = false
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.mediaPlaybackRequiresUserGesture = false
-            webViewClient = WebViewClient()
+            // 本地预热的海报通过 https://appassets.androidplatform.net/covers/xx 提供，
+            // 页面用 https 加载，不受 file:// 跨域限制
+            val assetLoader = WebViewAssetLoader.Builder()
+                .addPathHandler(
+                    "/covers/",
+                    WebViewAssetLoader.InternalStoragePathHandler(this@MainActivity, File(filesDir, "covers"))
+                )
+                .build()
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+            }
             webChromeClient = WebChromeClient()
             addJavascriptInterface(TVBridge(), "ViddaTVBridge")
         }
@@ -136,6 +152,13 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun getCachedRanking(): String {
             val file = File(filesDir, RankingSyncWorker.CACHE_FILE_NAME)
+            return if (file.exists()) file.readText(Charsets.UTF_8) else ""
+        }
+
+        /** 海报本地缓存清单：{"原始海报地址":"covers/xxx.webp", ...}，前端据此换成秒开的本地图 */
+        @JavascriptInterface
+        fun getCoverManifest(): String {
+            val file = File(filesDir, RankingSyncWorker.COVER_MANIFEST)
             return if (file.exists()) file.readText(Charsets.UTF_8) else ""
         }
 
