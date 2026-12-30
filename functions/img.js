@@ -3,7 +3,7 @@
 // 电视端列宽只有 216 物理像素，B站图统一降到 320w（80KB -> 约 28KB），首屏出图快 2~3 倍。
 
 const ALLOW = /^https?:\/\/(img\d*\.doubanio\.com|i\d*\.hdslb\.com|image\.tmdb\.org)\//;
-const THUMB_WIDTH = 320;
+const THUMB_WIDTH = 240;
 
 function shrink(url) {
   // 豆瓣 s_ratio_poster 本身就是小图，不用处理

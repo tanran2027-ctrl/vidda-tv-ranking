@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -65,46 +68,57 @@ class RankingSyncWorker(
         }
     }
 
-    /** 把前 PRELOAD_COVERS 条片单的海报下载到 filesDir/covers，并写 manifest 供页面替换本地路径 */
-    private fun cacheCovers(normalizedJson: String) {
+    /** 把前 PRELOAD_COVERS 条片单的海报下载到 filesDir/covers，并写 manifest 供页面替换本地路径。
+        电视单张要好几秒，这里按 6 路并发分批抓，否则 60 张要七八分钟。 */
+    private suspend fun cacheCovers(normalizedJson: String) = coroutineScope {
         val items = JSONObject(normalizedJson).getJSONArray("items")
         val coverDir = File(applicationContext.filesDir, "covers")
         coverDir.mkdirs()
 
-        val manifest = JSONObject()
         val limit = minOf(items.length(), PRELOAD_COVERS)
-        for (i in 0 until limit) {
-            val item = items.optJSONObject(i) ?: continue
-            val url = item.optString("poster")
-            if (!url.startsWith("http")) continue
+        val manifest = JSONObject()
 
-            val key = md5(url)
-            val existing = coverDir.listFiles { f -> f.name.startsWith(key) }?.firstOrNull()
-            if (existing != null && existing.length() > 512) {
-                manifest.put(url, "covers/" + existing.name)
-                continue
+        (0 until limit).chunked(6).forEach { batch ->
+            val jobs = batch.map { i ->
+                async(Dispatchers.IO) { fetchCover(items.optJSONObject(i), coverDir) }
             }
-
-            try {
-                client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use
-                    val bytes = resp.body?.bytes() ?: return@use
-                    if (bytes.size < 512) return@use
-                    val ct = resp.header("Content-Type") ?: "image/jpeg"
-                    val ext = when {
-                        ct.contains("webp") -> "webp"
-                        ct.contains("png") -> "png"
-                        else -> "jpg"
-                    }
-                    val file = File(coverDir, "$key.$ext")
-                    file.writeBytes(bytes)
-                    manifest.put(url, "covers/" + file.name)
-                }
-            } catch (e: Exception) {
-                // 单张失败跳过
+            jobs.awaitAll().forEach { pair ->
+                if (pair != null) manifest.put(pair.first, pair.second)
             }
         }
+
         File(applicationContext.filesDir, COVER_MANIFEST).writeText(manifest.toString(), Charsets.UTF_8)
+    }
+
+    /** 返回 原始地址 -> covers/文件名；已有缓存或失败则按情况返回 */
+    private fun fetchCover(item: JSONObject?, coverDir: File): Pair<String, String>? {
+        item ?: return null
+        val url = item.optString("poster")
+        if (!url.startsWith("http")) return null
+
+        val key = md5(url)
+        coverDir.listFiles { f -> f.name.startsWith(key) }?.firstOrNull()?.let { existing ->
+            if (existing.length() > 512) return url to ("covers/" + existing.name)
+        }
+
+        return try {
+            client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val bytes = resp.body?.bytes() ?: return null
+                if (bytes.size < 512) return null
+                val ct = resp.header("Content-Type") ?: "image/jpeg"
+                val ext = when {
+                    ct.contains("webp") -> "webp"
+                    ct.contains("png") -> "png"
+                    else -> "jpg"
+                }
+                val file = File(coverDir, "$key.$ext")
+                file.writeBytes(bytes)
+                url to ("covers/" + file.name)
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun md5(s: String): String {
